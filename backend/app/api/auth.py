@@ -3,6 +3,7 @@ app/api/auth.py — Authentication & Session endpoints (Local Staff + Firebase A
 """
 from __future__ import annotations
 
+import time
 import httpx
 from fastapi import APIRouter, Depends, Form, HTTPException
 from fastapi.responses import JSONResponse
@@ -25,6 +26,19 @@ from app.models.auth import Department, Employee, Role
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 FIREBASE_PROJECT_ID = "bagheera-camp"
 GOOGLE_CERTS_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com"
+_CERTS_CACHE: dict = {"certs": {}, "expires_at": 0.0}
+
+
+async def _get_firebase_certs() -> dict:
+    now = time.time()
+    if _CERTS_CACHE["certs"] and now < _CERTS_CACHE["expires_at"]:
+        return _CERTS_CACHE["certs"]
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        resp = await client.get(GOOGLE_CERTS_URL)
+        certs = resp.json()
+    _CERTS_CACHE["certs"] = certs
+    _CERTS_CACHE["expires_at"] = now + 3600.0
+    return certs
 
 
 def _serialize_employee(emp: Employee) -> dict:
@@ -92,10 +106,12 @@ async def firebase_login(
     try:
         header = jwt.get_unverified_header(payload.id_token)
         kid = header.get("kid")
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            certs_resp = await client.get(GOOGLE_CERTS_URL)
-            certs = certs_resp.json()
+        certs = await _get_firebase_certs()
         cert = certs.get(kid)
+        if not cert:
+            _CERTS_CACHE["expires_at"] = 0.0
+            certs = await _get_firebase_certs()
+            cert = certs.get(kid)
         if not cert:
             raise HTTPException(status_code=401, detail="Invalid Firebase token key")
 

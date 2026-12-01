@@ -7,7 +7,7 @@ import {
   LogOut, Menu as MenuIcon, Clock, Building, ChevronRight, Lock
 } from "lucide-react"
 import { toast } from "sonner"
-import { apiFetch, AuthUser, hasPermission } from "@/lib/api"
+import { apiFetch, apiUrl, AuthUser, hasPermission } from "@/lib/api"
 import { auth } from "@/lib/firebase"
 import { signInWithEmailAndPassword } from "firebase/auth"
 import AdminOverview from "@/components/admin/AdminOverview"
@@ -57,6 +57,11 @@ export default function AdminConsole() {
   }, [])
 
   useEffect(() => {
+    const token = typeof window !== "undefined" ? localStorage.getItem("bagheera_token") : null
+    if (!token) {
+      setCheckingAuth(false)
+      return
+    }
     apiFetch<AuthUser>("/api/auth/me")
       .then((u) => setUser(u))
       .catch(() => setUser(null))
@@ -70,7 +75,7 @@ export default function AdminConsole() {
       const fd = new FormData()
       fd.append("username", username.trim())
       fd.append("password", password)
-      const res = await fetch("/api/auth/login", { method: "POST", body: fd, credentials: "include" })
+      const res = await fetch(apiUrl("/api/auth/login"), { method: "POST", body: fd, credentials: "include" })
       let data = await res.json()
 
       // Fallback to Firebase Authentication when signing in with an email
@@ -78,7 +83,7 @@ export default function AdminConsole() {
         try {
           const cred = await signInWithEmailAndPassword(auth, username.trim(), password)
           const idToken = await cred.user.getIdToken()
-          const fbRes = await fetch("/api/auth/firebase-login", {
+          const fbRes = await fetch(apiUrl("/api/auth/firebase-login"), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             credentials: "include",
@@ -103,7 +108,7 @@ export default function AdminConsole() {
   }
 
   const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => {})
+    await fetch(apiUrl("/api/auth/logout"), { method: "POST", credentials: "include" }).catch(() => {})
     localStorage.removeItem("bagheera_token")
     setUser(null)
   }

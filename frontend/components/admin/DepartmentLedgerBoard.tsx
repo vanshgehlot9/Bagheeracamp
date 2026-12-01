@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { BookOpen, Plus, CheckCircle, XCircle, FileSpreadsheet, FileText, Upload, Eye } from "lucide-react"
 import { toast } from "sonner"
-import { apiFetch, hasPermission, AuthUser } from "@/lib/api"
+import { apiFetch, apiUrl, hasPermission, AuthUser } from "@/lib/api"
 
 export default function DepartmentLedgerBoard({ user }: { user: AuthUser | null }) {
   const [dash, setDash] = useState<any>(null)
@@ -34,6 +34,17 @@ export default function DepartmentLedgerBoard({ user }: { user: AuthUser | null 
     notes: "",
   })
 
+  const loadMeta = async () => {
+    try {
+      const [m, sups] = await Promise.all([
+        apiFetch("/api/admin/finance/meta"),
+        apiFetch("/api/admin/suppliers"),
+      ])
+      setMeta(m)
+      setSuppliers(sups)
+    } catch (err: any) { toast.error(err.message) }
+  }
+
   const loadAll = async () => {
     try {
       const params = new URLSearchParams()
@@ -43,19 +54,16 @@ export default function DepartmentLedgerBoard({ user }: { user: AuthUser | null 
       if (startDate) params.set("start_date", startDate)
       if (endDate) params.set("end_date", endDate)
 
-      const [d, list, m, sups] = await Promise.all([
+      const [d, list] = await Promise.all([
         apiFetch("/api/admin/finance/dashboard"),
         apiFetch(`/api/admin/ledger?${params.toString()}`),
-        apiFetch("/api/admin/finance/meta"),
-        apiFetch("/api/admin/suppliers"),
       ])
       setDash(d)
       setEntries(list)
-      setMeta(m)
-      setSuppliers(sups)
     } catch (err: any) { toast.error(err.message) }
   }
 
+  useEffect(() => { loadMeta() }, [])
   useEffect(() => { loadAll() }, [deptFilter, statusFilter, bookFilter, startDate, endDate])
 
   const handleBillUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -120,10 +128,10 @@ export default function DepartmentLedgerBoard({ user }: { user: AuthUser | null 
           <p className="text-xs text-slate-500 mt-1">Double-entry departmental accounting, cashbook, bankbook, bill uploads &amp; manager approvals.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <a href="/api/admin/ledger/export/excel" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-xs font-semibold hover:bg-slate-50">
+          <a href={apiUrl("/api/admin/ledger/export/excel")} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-xs font-semibold hover:bg-slate-50">
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" /> Excel
           </a>
-          <a href="/api/admin/ledger/export/pdf" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-xs font-semibold hover:bg-slate-50">
+          <a href={apiUrl("/api/admin/ledger/export/pdf")} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-xs font-semibold hover:bg-slate-50">
             <FileText className="w-3.5 h-3.5 text-rose-700" /> PDF
           </a>
           <button onClick={() => setShowCreate(!showCreate)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-700 text-white text-xs font-semibold shadow-sm">

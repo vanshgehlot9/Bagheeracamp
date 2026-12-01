@@ -18,12 +18,14 @@ engine = create_engine(
     pool_pre_ping=True,
 )
 
-# Enforce foreign key constraints in SQLite
+# Enforce foreign key constraints and fast WAL mode in SQLite
 if settings.is_sqlite:
     @event.listens_for(engine, "connect")
     def _set_sqlite_pragma(dbapi_connection, connection_record):
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA synchronous=NORMAL")
         cursor.close()
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

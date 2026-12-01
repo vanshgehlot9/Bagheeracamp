@@ -18,6 +18,15 @@ export function hasPermission(user: AuthUser | null, ...codes: string[]): boolea
   return codes.some((c) => user.permissions.includes(c));
 }
 
+export const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL ||
+  (process.env.NODE_ENV === "production" ? "https://bagheeracamp.onrender.com" : "");
+
+export function apiUrl(path: string): string {
+  if (path.startsWith("http")) return path;
+  return `${API_BASE}${path}`;
+}
+
 export async function apiFetch<T = any>(url: string, options: RequestInit = {}): Promise<T> {
   const token = typeof window !== "undefined" ? localStorage.getItem("bagheera_token") : null;
   const headers: Record<string, string> = {
@@ -30,7 +39,7 @@ export async function apiFetch<T = any>(url: string, options: RequestInit = {}):
     headers["Content-Type"] = "application/json";
   }
 
-  const res = await fetch(url, {
+  const res = await fetch(apiUrl(url), {
     ...options,
     headers,
     credentials: "include",

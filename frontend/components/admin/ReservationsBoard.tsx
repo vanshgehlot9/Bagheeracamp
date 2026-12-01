@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { Bed, Plus, Search, Download, CheckCircle, LogIn, LogOut, XCircle, Trash2 } from "lucide-react"
 import { toast } from "sonner"
-import { apiFetch } from "@/lib/api"
+import { apiFetch, apiUrl } from "@/lib/api"
 
 export default function ReservationsBoard() {
   const [reservations, setReservations] = useState<any[]>([])
@@ -155,7 +155,7 @@ export default function ReservationsBoard() {
             <Plus className="w-3.5 h-3.5" /> Add Room
           </button>
           <a
-            href="/api/admin/reservations/export"
+            href={apiUrl("/api/admin/reservations/export")}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
           >
             <Download className="w-3.5 h-3.5" />

@@ -9,6 +9,7 @@ import sys
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
@@ -35,6 +36,7 @@ app = FastAPI(
     description="Hospitality ERP with Reservations, Smart Recipe-Based Grocery Deduction, Double-Entry Departmental Ledger, RBAC & WhatsApp Integration.",
 )
 
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000", "http://127.0.0.1:3000", "*"],

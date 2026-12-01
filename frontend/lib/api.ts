@@ -42,7 +42,7 @@ export async function apiFetch<T = any>(url: string, options: RequestInit = {}):
   const res = await fetch(apiUrl(url), {
     ...options,
     headers,
-    credentials: "include",
+    credentials: "same-origin",
   });
 
   if (res.status === 401 && typeof window !== "undefined") {

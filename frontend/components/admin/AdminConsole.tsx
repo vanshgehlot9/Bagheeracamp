@@ -82,17 +82,16 @@ export default function AdminConsole() {
           const fbRes = await fetch(apiUrl("/api/auth/firebase-login"), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            credentials: "include",
             body: JSON.stringify({ id_token: idToken }),
           })
           data = await fbRes.json()
           if (!fbRes.ok) throw new Error(data.detail || "Firebase login failed")
         } catch (fbErr: any) {
-          // Fallback to local email login if not a Firebase user
+          // Fallback to local email login only if Firebase Auth itself rejected the credentials
           const fd = new FormData()
           fd.append("username", ident)
           fd.append("password", password)
-          const res = await fetch(apiUrl("/api/auth/login"), { method: "POST", body: fd, credentials: "include" })
+          const res = await fetch(apiUrl("/api/auth/login"), { method: "POST", body: fd })
           data = await res.json()
           if (!res.ok) throw new Error(fbErr.message || data.detail || "Invalid email or password")
         }
@@ -100,7 +99,7 @@ export default function AdminConsole() {
         const fd = new FormData()
         fd.append("username", ident)
         fd.append("password", password)
-        const res = await fetch(apiUrl("/api/auth/login"), { method: "POST", body: fd, credentials: "include" })
+        const res = await fetch(apiUrl("/api/auth/login"), { method: "POST", body: fd })
         data = await res.json()
         if (!res.ok) {
           if (ident.includes("@") && !process.env.NEXT_PUBLIC_FIREBASE_API_KEY) {
@@ -120,7 +119,7 @@ export default function AdminConsole() {
   }
 
   const handleLogout = async () => {
-    await fetch(apiUrl("/api/auth/logout"), { method: "POST", credentials: "include" }).catch(() => {})
+    await fetch(apiUrl("/api/auth/logout"), { method: "POST" }).catch(() => {})
     localStorage.removeItem("bagheera_token")
     setUser(null)
   }

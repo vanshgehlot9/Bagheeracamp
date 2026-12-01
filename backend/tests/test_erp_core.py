@@ -11,6 +11,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 os.environ["DATABASE_URL"] = "sqlite:///./test_bagheera_erp.db"
+os.environ["FIREBASE_SERVICE_ACCOUNT_PATH"] = ""
+os.environ["FIREBASE_SERVICE_ACCOUNT_JSON"] = ""
 
 from app.db.database import Base, get_db
 from app.db.seed import seed_database

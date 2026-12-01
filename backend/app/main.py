@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
 from app.db.database import Base, engine, SessionLocal
+from app.db.firestore_sync import restore_from_firestore, sync_all_tables_to_firestore
 from app.db.seed import seed_database
 from app.api.auth import router as auth_router
 from app.api.dashboard import router as dashboard_router
@@ -62,7 +63,10 @@ async def startup():
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
+        restored = restore_from_firestore(db, Base.metadata)
         seed_database(db)
+        if not restored:
+            sync_all_tables_to_firestore(db, Base.metadata)
     finally:
         db.close()
     logger.info("Bagheera's Camp ERP started successfully.")

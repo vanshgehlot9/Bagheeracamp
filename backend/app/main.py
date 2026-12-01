@@ -68,7 +68,7 @@ async def startup():
     logger.info("Bagheera's Camp ERP started successfully.")
 
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 async def root():
     return {
         "name": "Bagheera's Camp — ERP & Admin Management System",

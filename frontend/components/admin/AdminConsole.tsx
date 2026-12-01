@@ -72,16 +72,12 @@ export default function AdminConsole() {
     e.preventDefault()
     setLoggingIn(true)
     try {
-      const fd = new FormData()
-      fd.append("username", username.trim())
-      fd.append("password", password)
-      const res = await fetch(apiUrl("/api/auth/login"), { method: "POST", body: fd, credentials: "include" })
-      let data = await res.json()
+      const ident = username.trim()
+      let data: any = null
 
-      // Fallback to Firebase Authentication when signing in with an email
-      if (!res.ok && username.includes("@")) {
+      if (ident.includes("@") && process.env.NEXT_PUBLIC_FIREBASE_API_KEY) {
         try {
-          const cred = await signInWithEmailAndPassword(auth, username.trim(), password)
+          const cred = await signInWithEmailAndPassword(auth, ident, password)
           const idToken = await cred.user.getIdToken()
           const fbRes = await fetch(apiUrl("/api/auth/firebase-login"), {
             method: "POST",
@@ -92,10 +88,26 @@ export default function AdminConsole() {
           data = await fbRes.json()
           if (!fbRes.ok) throw new Error(data.detail || "Firebase login failed")
         } catch (fbErr: any) {
-          throw new Error(fbErr.message || "Invalid email or password")
+          // Fallback to local email login if not a Firebase user
+          const fd = new FormData()
+          fd.append("username", ident)
+          fd.append("password", password)
+          const res = await fetch(apiUrl("/api/auth/login"), { method: "POST", body: fd, credentials: "include" })
+          data = await res.json()
+          if (!res.ok) throw new Error(fbErr.message || data.detail || "Invalid email or password")
         }
-      } else if (!res.ok) {
-        throw new Error(data.detail || "Login failed")
+      } else {
+        const fd = new FormData()
+        fd.append("username", ident)
+        fd.append("password", password)
+        const res = await fetch(apiUrl("/api/auth/login"), { method: "POST", body: fd, credentials: "include" })
+        data = await res.json()
+        if (!res.ok) {
+          if (ident.includes("@") && !process.env.NEXT_PUBLIC_FIREBASE_API_KEY) {
+            throw new Error("Firebase env vars (NEXT_PUBLIC_FIREBASE_*) are missing in Vercel settings.")
+          }
+          throw new Error(data.detail || "Invalid username or password")
+        }
       }
 
       localStorage.setItem("bagheera_token", data.access_token)

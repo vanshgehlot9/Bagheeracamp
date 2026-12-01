@@ -15,7 +15,7 @@ from app.db.database import get_db
 from app.models import (
     Employee, InventoryCategory, IngredientUnit, Ingredient,
     MenuItem, Recipe, RecipeIngredient, FoodOrder, FoodOrderItem,
-    InventoryTransaction, FolioCharge, Reservation, Room,
+    InventoryTransaction, FolioCharge, Reservation, Room, PurchaseOrderItem,
 )
 from app.services.inventory_service import (
     _convert_qty,
@@ -195,6 +195,66 @@ async def create_ingredient(
     record_audit(db, actor=emp, action="create", module="inventory", entity_type="ingredient", entity_id=ing.id, details=ing.name)
     db.commit()
     return {"id": ing.id, "message": "Ingredient created"}
+
+
+class IngredientUpdate(BaseModel):
+    name: str
+    category_id: int
+    unit_id: int
+    minimum_stock: float = 0.0
+    cost_per_unit: float = 0.0
+    expiry_date: Optional[date] = None
+    storage_location: str = "Main Kitchen Store"
+    allow_negative_stock: bool = False
+
+
+@router.patch("/inventory/ingredients/{ingredient_id}")
+async def update_ingredient(
+    ingredient_id: int,
+    payload: IngredientUpdate,
+    db: Session = Depends(get_db),
+    emp: Employee = Depends(require_permission("inventory:manage")),
+):
+    ing = db.query(Ingredient).filter(Ingredient.id == ingredient_id, Ingredient.is_active == True).first()
+    if not ing:
+        raise HTTPException(status_code=404, detail="Ingredient not found")
+    new_name = payload.name.strip()
+    if new_name != ing.name:
+        if db.query(Ingredient).filter(Ingredient.name == new_name, Ingredient.id != ingredient_id).first():
+            raise HTTPException(status_code=400, detail="Another ingredient with this name already exists")
+    ing.name = new_name
+    ing.category_id = payload.category_id
+    ing.unit_id = payload.unit_id
+    ing.minimum_stock = payload.minimum_stock
+    ing.cost_per_unit = payload.cost_per_unit
+    ing.expiry_date = payload.expiry_date
+    ing.storage_location = payload.storage_location
+    ing.allow_negative_stock = payload.allow_negative_stock
+    record_audit(db, actor=emp, action="update", module="inventory", entity_type="ingredient", entity_id=ing.id, details=ing.name)
+    db.commit()
+    return {"message": "Ingredient updated"}
+
+
+@router.delete("/inventory/ingredients/{ingredient_id}")
+async def delete_ingredient(
+    ingredient_id: int,
+    db: Session = Depends(get_db),
+    emp: Employee = Depends(require_permission("inventory:manage")),
+):
+    ing = db.query(Ingredient).filter(Ingredient.id == ingredient_id).first()
+    if not ing:
+        raise HTTPException(status_code=404, detail="Ingredient not found")
+    in_recipe = db.query(RecipeIngredient).filter(RecipeIngredient.ingredient_id == ingredient_id).first()
+    in_po = db.query(PurchaseOrderItem).filter(PurchaseOrderItem.ingredient_id == ingredient_id).first()
+    if in_recipe or in_po:
+        ing.is_active = False
+        ing.name = f"{ing.name} (archived-{ing.id})"
+    else:
+        db.query(InventoryTransaction).filter(InventoryTransaction.ingredient_id == ingredient_id).delete()
+        db.delete(ing)
+    record_audit(db, actor=emp, action="delete", module="inventory", entity_type="ingredient", entity_id=ingredient_id, details=ing.name)
+    db.commit()
+    return {"message": "Ingredient deleted"}
 
 
 class StockAdjustmentPayload(BaseModel):

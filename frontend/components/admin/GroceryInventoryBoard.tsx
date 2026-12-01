@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Package, AlertTriangle, Plus, History, SlidersHorizontal } from "lucide-react"
+import { Package, Plus, History, SlidersHorizontal, Pencil, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { apiFetch } from "@/lib/api"
 
@@ -13,6 +13,10 @@ export default function GroceryInventoryBoard() {
   const [lowStockOnly, setLowStockOnly] = useState(false)
   const [showAdd, setShowAdd] = useState(false)
   const [showAdjust, setShowAdjust] = useState(false)
+  const [editingIng, setEditingIng] = useState<any>(null)
+  const [editForm, setEditForm] = useState({
+    name: "", category_id: "", unit_id: "", minimum_stock: "0", cost_per_unit: "0", expiry_date: "",
+  })
 
   const [ingForm, setIngForm] = useState({
     name: "", category_id: "", unit_id: "", opening_stock: "0", minimum_stock: "0", cost_per_unit: "0", expiry_date: "",
@@ -75,6 +79,48 @@ export default function GroceryInventoryBoard() {
       })
       toast.success("Stock updated & transaction logged")
       setShowAdjust(false)
+      loadAll()
+    } catch (err: any) { toast.error(err.message) }
+  }
+
+  const openEdit = (i: any) => {
+    setEditingIng(i)
+    setEditForm({
+      name: i.name,
+      category_id: String(i.category_id),
+      unit_id: String(i.unit_id),
+      minimum_stock: String(i.minimum_stock),
+      cost_per_unit: String(i.cost_per_unit),
+      expiry_date: i.expiry_date || "",
+    })
+  }
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingIng) return
+    try {
+      await apiFetch(`/api/admin/inventory/ingredients/${editingIng.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          name: editForm.name,
+          category_id: Number(editForm.category_id),
+          unit_id: Number(editForm.unit_id),
+          minimum_stock: Number(editForm.minimum_stock),
+          cost_per_unit: Number(editForm.cost_per_unit),
+          expiry_date: editForm.expiry_date || null,
+        }),
+      })
+      toast.success("Ingredient updated")
+      setEditingIng(null)
+      loadAll()
+    } catch (err: any) { toast.error(err.message) }
+  }
+
+  const handleDeleteIng = async (i: any) => {
+    if (!confirm(`Delete ingredient "${i.name}"?`)) return
+    try {
+      await apiFetch(`/api/admin/inventory/ingredients/${i.id}`, { method: "DELETE" })
+      toast.success("Ingredient deleted")
       loadAll()
     } catch (err: any) { toast.error(err.message) }
   }
@@ -179,6 +225,7 @@ export default function GroceryInventoryBoard() {
                 <th className="p-3 text-right">Stock Value</th>
                 <th className="p-3">Expiry</th>
                 <th className="p-3">Status</th>
+                <th className="p-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -197,12 +244,70 @@ export default function GroceryInventoryBoard() {
                       <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold uppercase">Healthy</span>
                     )}
                   </td>
+                  <td className="p-3 text-right space-x-1.5">
+                    <button onClick={() => openEdit(i)} title="Edit Ingredient" className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600">
+                      <Pencil className="w-3.5 h-3.5 inline" />
+                    </button>
+                    <button onClick={() => handleDeleteIng(i)} title="Delete Ingredient" className="p-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600">
+                      <Trash2 className="w-3.5 h-3.5 inline" />
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </div>
+
+      {/* Edit Ingredient Modal */}
+      {editingIng && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+          <form onSubmit={handleSaveEdit} className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl text-xs">
+            <div className="flex justify-between items-center border-b pb-3">
+              <h3 className="font-bold text-slate-900 text-sm">Edit Ingredient — {editingIng.name}</h3>
+              <button type="button" onClick={() => setEditingIng(null)} className="text-slate-500">Close</button>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Ingredient Name</label>
+                <input required value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Category</label>
+                  <select value={editForm.category_id} onChange={(e) => setEditForm({ ...editForm, category_id: e.target.value })} className="w-full px-3 py-2 border rounded-lg bg-white">
+                    {meta.categories?.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Unit</label>
+                  <select value={editForm.unit_id} onChange={(e) => setEditForm({ ...editForm, unit_id: e.target.value })} className="w-full px-3 py-2 border rounded-lg bg-white">
+                    {meta.units?.map((u: any) => <option key={u.id} value={u.id}>{u.name} ({u.symbol})</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Minimum Stock Alert</label>
+                  <input type="number" step="0.01" value={editForm.minimum_stock} onChange={(e) => setEditForm({ ...editForm, minimum_stock: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Cost / Unit (₹)</label>
+                  <input type="number" step="0.01" value={editForm.cost_per_unit} onChange={(e) => setEditForm({ ...editForm, cost_per_unit: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
+                </div>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Expiry Date</label>
+                <input type="date" value={editForm.expiry_date} onChange={(e) => setEditForm({ ...editForm, expiry_date: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditingIng(null)} className="px-4 py-2 rounded-lg border">Cancel</button>
+              <button type="submit" className="px-4 py-2 rounded-lg bg-amber-700 text-white font-semibold">Save Changes</button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Transaction Audit History */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">

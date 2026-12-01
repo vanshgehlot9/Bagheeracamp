@@ -164,9 +164,9 @@ export default function AdminConsole() {
   const visibleTabs = TABS.filter((t) => hasPermission(user, ...t.perms))
 
   return (
-    <div className="flex h-screen w-full bg-slate-100/70 text-slate-800 font-sans overflow-hidden antialiased">
+    <div className="flex h-screen w-full bg-slate-100/70 text-slate-800 font-sans overflow-hidden antialiased print:h-auto print:overflow-visible print:bg-white">
       {/* Sidebar */}
-      <aside className={`h-full bg-white border-r border-slate-200/80 flex flex-col transition-all duration-300 relative z-30 shadow-sm shrink-0 ${isSidebarOpen ? "w-64" : "w-20"}`}>
+      <aside className={`h-full bg-white border-r border-slate-200/80 flex flex-col transition-all duration-300 relative z-30 shadow-sm shrink-0 print:hidden ${isSidebarOpen ? "w-64" : "w-20"}`}>
         <div className="h-16 px-4 flex items-center gap-3 border-b border-slate-200/80 bg-white">
           <img src="/bagheera-logo.png" alt="Bagheera's Camp" className="w-10 h-10 rounded-full object-cover shrink-0 border border-amber-200" />
           {isSidebarOpen && (
@@ -216,8 +216,8 @@ export default function AdminConsole() {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 h-full flex flex-col relative overflow-hidden bg-slate-100/60">
-        <header className="h-16 flex items-center justify-between px-6 bg-white border-b border-slate-200/80 z-20 shrink-0">
+      <main className="flex-1 h-full flex flex-col relative overflow-hidden bg-slate-100/60 print:h-auto print:overflow-visible print:bg-white">
+        <header className="h-16 flex items-center justify-between px-6 bg-white border-b border-slate-200/80 z-20 shrink-0 print:hidden">
           <div className="flex items-center gap-4">
             <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600">
               <MenuIcon className="w-4 h-4" />
@@ -244,7 +244,7 @@ export default function AdminConsole() {
           </div>
         </header>
 
-        <div className="flex-1 overflow-y-auto p-6 md:p-8">
+        <div className="flex-1 overflow-y-auto p-6 md:p-8 print:overflow-visible print:p-0">
           <div className="max-w-7xl mx-auto">
             {activeTab === "overview" && <AdminOverview />}
             {activeTab === "reservations" && <ReservationsBoard />}

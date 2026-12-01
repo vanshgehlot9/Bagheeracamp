@@ -16,6 +16,8 @@ export default function DepartmentLedgerBoard({ user }: { user: AuthUser | null 
   const [startDate, setStartDate] = useState("")
   const [endDate, setEndDate] = useState("")
   const [showCreate, setShowCreate] = useState(false)
+  const [showAddDept, setShowAddDept] = useState(false)
+  const [deptForm, setDeptForm] = useState({ name: "", code: "", opening_balance: "0", description: "" })
   const [uploading, setUploading] = useState(false)
   const [selectedJournal, setSelectedJournal] = useState<any>(null)
 
@@ -119,6 +121,26 @@ export default function DepartmentLedgerBoard({ user }: { user: AuthUser | null 
   }
 
   const canApprove = hasPermission(user, "ledger:approve")
+  const canManageDepts = hasPermission(user, "employees:manage")
+
+  const handleAddDept = async (e: React.FormEvent) => {
+    e.preventDefault()
+    try {
+      await apiFetch("/api/admin/departments", {
+        method: "POST",
+        body: JSON.stringify({
+          name: deptForm.name,
+          code: deptForm.code,
+          description: deptForm.description,
+          opening_balance: Number(deptForm.opening_balance || 0),
+        }),
+      })
+      toast.success(`Department "${deptForm.name}" created`)
+      setShowAddDept(false)
+      setDeptForm({ name: "", code: "", opening_balance: "0", description: "" })
+      loadMeta()
+    } catch (err: any) { toast.error(err.message) }
+  }
 
   return (
     <div className="space-y-6">
@@ -134,11 +156,26 @@ export default function DepartmentLedgerBoard({ user }: { user: AuthUser | null 
           <a href={apiUrl("/api/admin/ledger/export/pdf")} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-xs font-semibold hover:bg-slate-50">
             <FileText className="w-3.5 h-3.5 text-rose-700" /> PDF
           </a>
+          {canManageDepts && (
+            <button onClick={() => setShowAddDept(!showAddDept)} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 text-xs font-semibold hover:bg-slate-50">
+              <Plus className="w-3.5 h-3.5 text-amber-700" /> Add Department
+            </button>
+          )}
           <button onClick={() => setShowCreate(!showCreate)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-700 text-white text-xs font-semibold shadow-sm">
             <Plus className="w-4 h-4" /> New Ledger Entry
           </button>
         </div>
       </div>
+
+      {showAddDept && (
+        <form onSubmit={handleAddDept} className="bg-white p-5 rounded-2xl border border-amber-200 shadow-sm grid grid-cols-1 sm:grid-cols-5 gap-3 text-xs">
+          <input required placeholder="Department Name *" value={deptForm.name} onChange={(e) => setDeptForm({ ...deptForm, name: e.target.value })} className="px-3 py-2 border rounded-lg" />
+          <input required placeholder="Code (e.g. SPA) *" value={deptForm.code} onChange={(e) => setDeptForm({ ...deptForm, code: e.target.value.toUpperCase() })} className="px-3 py-2 border rounded-lg font-mono uppercase" />
+          <input type="number" step="0.01" placeholder="Opening Balance (₹)" value={deptForm.opening_balance} onChange={(e) => setDeptForm({ ...deptForm, opening_balance: e.target.value })} className="px-3 py-2 border rounded-lg" />
+          <input placeholder="Description (Optional)" value={deptForm.description} onChange={(e) => setDeptForm({ ...deptForm, description: e.target.value })} className="px-3 py-2 border rounded-lg" />
+          <button type="submit" className="px-4 py-2 rounded-lg bg-amber-700 text-white font-semibold">Create Department</button>
+        </form>
+      )}
 
       {/* Financial Dashboard KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">

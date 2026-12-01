@@ -11,6 +11,7 @@ export default function KitchenRecipesBoard() {
   const [menu, setMenu] = useState<any[]>([])
   const [ingredients, setIngredients] = useState<any[]>([])
   const [units, setUnits] = useState<any[]>([])
+  const [bookedRooms, setBookedRooms] = useState<any[]>([])
 
   // New Order Form
   const [showNewOrder, setShowNewOrder] = useState(false)
@@ -28,16 +29,20 @@ export default function KitchenRecipesBoard() {
 
   const loadAll = async () => {
     try {
-      const [ordList, menuList, ingList, meta] = await Promise.all([
+      const [ordList, menuList, ingList, meta, resList] = await Promise.all([
         apiFetch("/api/admin/food-orders"),
         apiFetch("/api/admin/menu"),
         apiFetch("/api/admin/inventory/ingredients"),
         apiFetch("/api/admin/inventory/meta"),
+        apiFetch("/api/admin/reservations").catch(() => []),
       ])
       setOrders(ordList)
       setMenu(menuList)
       setIngredients(ingList)
       setUnits(meta.units || [])
+      setBookedRooms(
+        (resList || []).filter((r: any) => r.status === "checked_in" || r.status === "confirmed")
+      )
     } catch (err: any) {
       toast.error(err.message)
     }
@@ -154,12 +159,54 @@ export default function KitchenRecipesBoard() {
             <form onSubmit={handlePlaceOrder} className="bg-white p-6 rounded-2xl border border-amber-200 shadow-sm space-y-4 text-xs">
               <h3 className="font-bold text-slate-900 text-sm">New Kitchen Order (Auto-Deducts Recipe Stock on Confirm)</h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <input required placeholder="Guest Name *" value={orderForm.guest_name} onChange={(e) => setOrderForm({ ...orderForm, guest_name: e.target.value })} className="px-3 py-2 border rounded-lg" />
-                <input placeholder="Room # (e.g. T-101)" value={orderForm.room_number} onChange={(e) => setOrderForm({ ...orderForm, room_number: e.target.value })} className="px-3 py-2 border rounded-lg" />
-                <select value={orderForm.guest_type} onChange={(e) => setOrderForm({ ...orderForm, guest_type: e.target.value })} className="px-3 py-2 border rounded-lg bg-white">
+                <select
+                  value={orderForm.guest_type}
+                  onChange={(e) => setOrderForm({ ...orderForm, guest_type: e.target.value, room_number: "", guest_name: "" })}
+                  className="px-3 py-2 border rounded-lg bg-white"
+                >
                   <option value="in_house">In-House Guest (Post to Folio)</option>
                   <option value="restaurant_visitor">Walk-In Restaurant Visitor</option>
                 </select>
+                {orderForm.guest_type === "in_house" ? (
+                  <>
+                    <select
+                      required
+                      value={orderForm.room_number}
+                      onChange={(e) => {
+                        const rnum = e.target.value
+                        const match = bookedRooms.find((r) => r.room_number === rnum)
+                        setOrderForm({
+                          ...orderForm,
+                          room_number: rnum,
+                          guest_name: match ? match.guest_name : "",
+                        })
+                      }}
+                      className="px-3 py-2 border rounded-lg bg-white"
+                    >
+                      <option value="">Select Booked Room *</option>
+                      {bookedRooms.map((r) => (
+                        <option key={r.id} value={r.room_number}>
+                          {r.room_number} — {r.guest_name} ({r.status.replace("_", " ")})
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      required
+                      placeholder="Guest Name (auto-filled)"
+                      value={orderForm.guest_name}
+                      onChange={(e) => setOrderForm({ ...orderForm, guest_name: e.target.value })}
+                      className="px-3 py-2 border rounded-lg bg-slate-50"
+                    />
+                  </>
+                ) : (
+                  <input
+                    required
+                    placeholder="Walk-In Guest Name *"
+                    value={orderForm.guest_name}
+                    onChange={(e) => setOrderForm({ ...orderForm, guest_name: e.target.value })}
+                    className="sm:col-span-2 px-3 py-2 border rounded-lg"
+                  />
+                )}
               </div>
               <div className="space-y-2">
                 <label className="font-semibold text-slate-600 block">Ordered Dishes</label>
